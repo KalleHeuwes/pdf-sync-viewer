@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF & Bild Viewer</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- PDF.js Bibliothek über CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head>
+<body>
+    <header class="toolbar">
+        <div class="file-inputs">
+            <label class="btn">
+                📄 PDF wählen
+                <input type="file" id="pdfInput" accept="application/pdf" hidden>
+            </label>
+            <label class="btn">
+                🖼️ Bild-Ordner / Dateien wählen
+                <input type="file" id="imageInput" accept="image/*" multiple webkitdirectory hidden>
+            </label>
+            <span id="statusText" class="status">Bitte PDF und Bilder laden...</span>
+        </div>
+
+        <div class="navigation">
+            <button id="prevBtn" class="btn nav-btn" disabled>◀ Zurück</button>
+            <span class="page-indicator">
+                Seite <input type="number" id="pageInput" value="1" min="1" disabled> 
+                von <span id="pageCount">0</span>
+            </span>
+            <button id="nextBtn" class="btn nav-btn" disabled>Vor ▶</button>
+        </div>
+    </header>
+
+    <main class="viewer-container">
+        <!-- Linke Seite: PDF -->
+        <section class="panel pdf-panel">
+            <div class="panel-header">
+                <h2>PDF Ansicht</h2>
+                <div class="mode-switch">
+                    <label><input type="radio" name="pdfMode" value="canvas" checked> Seitenansicht</label>
+                    <label><input type="radio" name="pdfMode" value="text"> Extrahierter Text</label>
+                </div>
+            </div>
+            <div class="panel-content" id="pdfContentArea">
+                <canvas id="pdfCanvas"></canvas>
+                <pre id="pdfTextOutput" class="hidden"></pre>
+                <div id="pdfPlaceholder" class="placeholder">Keine PDF-Datei geladen.</div>
+            </div>
+        </section>
+
+        <!-- Rechte Seite: Bild -->
+        <section class="panel image-panel">
+            <div class="panel-header">
+                <h2>Bild Ansicht</h2>
+                <span id="currentImageName" class="badge">-</span>
+            </div>
+            <div class="panel-content" id="imageContentArea">
+                <img id="imageDisplay" class="hidden" alt="Zugehöriges Bild">
+                <div id="imagePlaceholder" class="placeholder">Kein passendes Bild gefunden.</div>
+            </div>
+        </section>
+    </main>
+
+    <script src="app.js"></script>
+</body>
+</html>
