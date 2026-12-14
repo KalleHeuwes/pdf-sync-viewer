@@ -6,7 +6,7 @@ const state = {
     pdfDoc: null,
     currentPage: 1,
     totalPages: 0,
-    imagesMap: new Map(), // Speichert Dateiname (kleingeschrieben) -> File-Objekt
+    images: [],
     currentImageUrl: null,
     pdfMode: 'canvas' // 'canvas' oder 'text'
 };
@@ -86,15 +86,9 @@ async function handlePdfUpload(event) {
 
 // Bilder / Ordner laden
 function handleImageUpload(event) {
-    const files = Array.from(event.target.files);
-    state.imagesMap.clear();
-
-    files.forEach(file => {
-        if (file.type.startsWith('image/')) {
-            // Dateiname in Kleinbuchstaben als Schlüssel speichern
-            state.imagesMap.set(file.name.toLowerCase(), file);
-        }
-    });
+    state.images = Array.from(event.target.files)
+        .filter(file => file.type.startsWith('image/'))
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
 
     updateStatus();
     renderImageForPage(state.currentPage);
@@ -103,15 +97,15 @@ function handleImageUpload(event) {
 // Statusanzeige aktualisieren
 function updateStatus() {
     const pdfStatus = state.pdfDoc ? `PDF geladen (${state.totalPages} Seiten)` : 'Kein PDF';
-    const imgStatus = `${state.imagesMap.size} Bilder geladen`;
+    const imgStatus = `${state.images.length} Bilder geladen`;
     elements.statusText.textContent = `${pdfStatus} | ${imgStatus}`;
 }
 
 // Seite wechseln
 function changePage(newPage) {
-    if (!state.pdfDoc && state.imagesMap.size === 0) return;
+    if (!state.pdfDoc && state.images.length === 0) return;
 
-    const max = state.totalPages || state.imagesMap.size;
+    const max = state.totalPages || state.images.length;
     if (newPage < 1) newPage = 1;
     if (newPage > max) newPage = max;
 
@@ -123,7 +117,7 @@ function changePage(newPage) {
 
 // Navigation-Buttons aktivieren/deaktivieren
 function updateNavButtons() {
-    const max = state.totalPages || state.imagesMap.size;
+    const max = state.totalPages || state.images.length;
     elements.prevBtn.disabled = state.currentPage <= 1;
     elements.nextBtn.disabled = state.currentPage >= max || max === 0;
 }
@@ -175,7 +169,7 @@ async function renderPdfPage(pageNum) {
     }
 }
 
-// Passendes Bild zur Seitennummer suchen und anzeigen (z.B. PDF Seite 1 -> 000.jpg)
+// Bild an derselben Position in der nach Namen sortierten Liste anzeigen
 function renderImageForPage(pageNum) {
     // Vorherige Object-URL freigeben, um Speicherlecks zu vermeiden
     if (state.currentImageUrl) {
@@ -183,44 +177,19 @@ function renderImageForPage(pageNum) {
         state.currentImageUrl = null;
     }
 
-    const imageNum = pageNum - 1;
-
-    // Falls es vor Seite 1 kein Bild 000 gibt, hier abfangen
-    if (imageNum < 0) {
-        elements.imageDisplay.classList.add('hidden');
-        elements.imagePlaceholder.classList.remove('hidden');
-        elements.imagePlaceholder.textContent = `Kein Bild für PDF-Seite ${pageNum} vorgesehen.`;
-        elements.currentImageName.textContent = `-`;
-        return;
-    }
-
-    // Nummer dreistellig mit führenden Nullen formatieren (1 -> "000")
-    const paddedNum = String(imageNum).padStart(3, '0');
-    const possibleExtensions = ['jpg', 'jpeg', 'png', 'webp'];
-    
-    let matchedFile = null;
-    let matchedName = `${paddedNum}.jpg`;
-
-    for (const ext of possibleExtensions) {
-        const candidate = `${paddedNum}.${ext}`;
-        if (state.imagesMap.has(candidate)) {
-            matchedFile = state.imagesMap.get(candidate);
-            matchedName = matchedFile.name;
-            break;
-        }
-    }
+    const matchedFile = state.images[pageNum - 1];
 
     if (matchedFile) {
         state.currentImageUrl = URL.createObjectURL(matchedFile);
         elements.imageDisplay.src = state.currentImageUrl;
         elements.imageDisplay.classList.remove('hidden');
         elements.imagePlaceholder.classList.add('hidden');
-        elements.currentImageName.textContent = matchedName;
+        elements.currentImageName.textContent = matchedFile.name;
     } else {
         elements.imageDisplay.classList.add('hidden');
         elements.imagePlaceholder.classList.remove('hidden');
-        elements.imagePlaceholder.textContent = `Bild "${matchedName}" nicht im gewählten Ordner gefunden.`;
-        elements.currentImageName.textContent = `${matchedName} (fehlt)`;
+        elements.imagePlaceholder.textContent = `Kein Bild an Position ${pageNum} in der sortierten Bildliste gefunden.`;
+        elements.currentImageName.textContent = `-`;
     }
 }
 
