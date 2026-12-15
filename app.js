@@ -1,6 +1,11 @@
 // PDF.js Worker konfigurieren
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
+// Zentrale Expertenmodus-Konfiguration
+const EXPERT_MODE = true;
+const EXPERT_PDF_FILE = './Jubiläum_50.pdf';
+const EXPERT_PAGES_DIRECTORY = './seitenJ50';
+
 // Anwendungszustand
 const state = {
     pdfDoc: null,
@@ -58,6 +63,101 @@ function init() {
         if (e.key === 'ArrowLeft') changePage(state.currentPage - 1);
         if (e.key === 'ArrowRight') changePage(state.currentPage + 1);
     });
+
+    if (EXPERT_MODE) {
+        document.querySelector('.file-inputs').classList.add('expert-mode');
+        elements.pdfInput.parentElement.hidden = true;
+        elements.imageInput.parentElement.hidden = true;
+        loadExpertFiles();
+    }
+}
+
+// Fest konfigurierte PDF- und Seitendateien beim Start laden
+async function loadExpertFiles() {
+    try {
+        elements.statusText.textContent = 'Expertenmodus: Lade PDF und Seiten...';
+
+        const pdfResponse = await fetch(EXPERT_PDF_FILE);
+        if (!pdfResponse.ok) {
+            throw new Error(`PDF nicht gefunden: ${EXPERT_PDF_FILE}`);
+        }
+        await loadPdfArrayBuffer(await pdfResponse.arrayBuffer());
+
+        await loadExpertPages();
+    } catch (error) {
+        console.error('Fehler beim Laden der Expertenmodus-Dateien:', error);
+        elements.statusText.textContent = `Expertenmodus-Fehler: ${error.message}`;
+    }
+}
+
+async function loadPdfArrayBuffer(arrayBuffer) {
+    state.pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    state.totalPages = state.pdfDoc.numPages;
+    state.currentPage = 1;
+
+    elements.pageCount.textContent = state.totalPages;
+    elements.pageInput.max = state.totalPages;
+    elements.pageInput.disabled = false;
+    elements.pdfPlaceholder.classList.add('hidden');
+
+    updateStatus();
+    renderCurrentView();
+}
+
+async function loadExpertPages() {
+    const directoryUrl = new URL(
+        EXPERT_PAGES_DIRECTORY.endsWith('/') ? EXPERT_PAGES_DIRECTORY : `${EXPERT_PAGES_DIRECTORY}/`,
+        window.location.href
+    );
+    let imageUrls = [];
+
+    // Optional: pages/manifest.json mit Dateinamen in Reihenfolge
+    try {
+        const manifestUrl = new URL('manifest.json', directoryUrl);
+        const manifestResponse = await fetch(manifestUrl);
+        if (manifestResponse.ok) {
+            const manifest = await manifestResponse.json();
+            if (Array.isArray(manifest)) {
+                imageUrls = manifest;
+            } else if (Array.isArray(manifest.files)) {
+                imageUrls = manifest.files;
+            }
+        }
+    } catch (error) {
+        // Ohne Manifest wird der Verzeichnisinhalt beziehungsweise die
+        // serverseitige Verzeichnisliste versucht.
+    }
+
+    if (imageUrls.length === 0) {
+        try {
+            const directoryResponse = await fetch(directoryUrl);
+            if (directoryResponse.ok) {
+                const contentType = directoryResponse.headers.get('content-type') || '';
+                if (contentType.includes('text/html')) {
+                    const html = await directoryResponse.text();
+                    const documentFragment = new DOMParser().parseFromString(html, 'text/html');
+                    imageUrls = Array.from(documentFragment.querySelectorAll('a'))
+                        .map(link => link.getAttribute('href'))
+                        .filter(href => href && !href.startsWith('?') && !href.startsWith('/') &&
+                            /\.(jpe?g|png|webp)$/i.test(href));
+                }
+            }
+        } catch (error) {
+            console.warn('Die Seite-Dateien konnten nicht aus dem Verzeichnis gelesen werden:', error);
+        }
+    }
+
+    state.images = imageUrls.map((entry, index) => {
+        const name = typeof entry === 'string' ? entry : String(entry);
+        const url = new URL(name, directoryUrl).href;
+        return {
+            name: name.split('/').pop(),
+            expertUrl: url
+        };
+    }).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+
+    updateStatus();
+    renderImageForPage(state.currentPage);
 }
 
 // PDF-Datei laden
@@ -67,17 +167,7 @@ async function handlePdfUpload(event) {
 
     try {
         const arrayBuffer = await file.arrayBuffer();
-        state.pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-        state.totalPages = state.pdfDoc.numPages;
-        state.currentPage = 1;
-
-        elements.pageCount.textContent = state.totalPages;
-        elements.pageInput.max = state.totalPages;
-        elements.pageInput.disabled = false;
-        elements.pdfPlaceholder.classList.add('hidden');
-
-        updateStatus();
-        renderCurrentView();
+        await loadPdfArrayBuffer(arrayBuffer);
     } catch (error) {
         console.error('Fehler beim Laden des PDFs:', error);
         alert('Das PDF konnte nicht geladen werden.');
@@ -180,8 +270,12 @@ function renderImageForPage(pageNum) {
     const matchedFile = state.images[pageNum - 1];
 
     if (matchedFile) {
-        state.currentImageUrl = URL.createObjectURL(matchedFile);
-        elements.imageDisplay.src = state.currentImageUrl;
+        if (matchedFile.expertUrl) {
+            elements.imageDisplay.src = matchedFile.expertUrl;
+        } else {
+            state.currentImageUrl = URL.createObjectURL(matchedFile);
+            elements.imageDisplay.src = state.currentImageUrl;
+        }
         elements.imageDisplay.classList.remove('hidden');
         elements.imagePlaceholder.classList.add('hidden');
         elements.currentImageName.textContent = matchedFile.name;
