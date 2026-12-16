@@ -13,7 +13,12 @@ const state = {
     totalPages: 0,
     images: [],
     currentImageUrl: null,
-    pdfMode: 'canvas' // 'canvas' oder 'text'
+    pdfMode: 'canvas', // 'canvas' oder 'text'
+    searchQuery: '',
+    searchMatches: [], // { page: number, matchIndex: number }
+    searchIndex: -1,
+    pageTextCache: new Map(),
+    searchToken: 0
 };
 
 // DOM-Elemente
@@ -31,7 +36,13 @@ const elements = {
     imageDisplay: document.getElementById('imageDisplay'),
     imagePlaceholder: document.getElementById('imagePlaceholder'),
     currentImageName: document.getElementById('currentImageName'),
-    modeRadios: document.querySelectorAll('input[name="pdfMode"]')
+    modeRadios: document.querySelectorAll('input[name="pdfMode"]'),
+    toggleSearchBtn: document.getElementById('toggleSearchBtn'),
+    searchPanel: document.getElementById('searchPanel'),
+    searchInput: document.getElementById('searchInput'),
+    searchPrevBtn: document.getElementById('searchPrevBtn'),
+    searchNextBtn: document.getElementById('searchNextBtn'),
+    searchStatus: document.getElementById('searchStatus')
 };
 
 // Event-Listener initialisieren
@@ -57,9 +68,32 @@ function init() {
         });
     });
 
+    // Suche
+    elements.toggleSearchBtn.addEventListener('click', toggleSearchPanel);
+    elements.searchInput.addEventListener('input', (e) => {
+        scheduleSearch(e.target.value);
+    });
+    elements.searchInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            if (e.shiftKey) {
+                navigateSearch(-1);
+            } else if (state.searchMatches.length > 0) {
+                navigateSearch(1);
+            } else {
+                runSearch(e.target.value);
+            }
+        } else if (e.key === 'Escape') {
+            closeSearchPanel();
+        }
+    });
+    elements.searchPrevBtn.addEventListener('click', () => navigateSearch(-1));
+    elements.searchNextBtn.addEventListener('click', () => navigateSearch(1));
+
     // Tastaturnavigation (Pfeiltasten links/rechts)
     document.addEventListener('keydown', (e) => {
-        if (document.activeElement === elements.pageInput) return;
+        const tag = document.activeElement && document.activeElement.tagName;
+        if (document.activeElement === elements.pageInput || document.activeElement === elements.searchInput || tag === 'INPUT' || tag === 'TEXTAREA') return;
         if (e.key === 'ArrowLeft') changePage(state.currentPage - 1);
         if (e.key === 'ArrowRight') changePage(state.currentPage + 1);
     });
@@ -94,6 +128,8 @@ async function loadPdfArrayBuffer(arrayBuffer) {
     state.pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
     state.totalPages = state.pdfDoc.numPages;
     state.currentPage = 1;
+    state.pageTextCache.clear();
+    resetSearchState();
 
     elements.pageCount.textContent = state.totalPages;
     elements.pageInput.max = state.totalPages;
@@ -192,7 +228,7 @@ function updateStatus() {
 }
 
 // Seite wechseln
-function changePage(newPage) {
+async function changePage(newPage) {
     if (!state.pdfDoc && state.images.length === 0) return;
 
     const max = state.totalPages || state.images.length;
@@ -202,7 +238,7 @@ function changePage(newPage) {
     state.currentPage = newPage;
     elements.pageInput.value = state.currentPage;
 
-    renderCurrentView();
+    await renderCurrentView();
 }
 
 // Navigation-Buttons aktivieren/deaktivieren
@@ -221,44 +257,252 @@ async function renderCurrentView() {
     renderImageForPage(state.currentPage);
 }
 
+function toggleSearchPanel() {
+    const willOpen = elements.searchPanel.classList.contains('hidden');
+    elements.searchPanel.classList.toggle('hidden', !willOpen);
+    elements.toggleSearchBtn.setAttribute('aria-expanded', String(willOpen));
+    if (willOpen) {
+        elements.searchInput.focus();
+        elements.searchInput.select();
+    }
+}
+
+function closeSearchPanel() {
+    elements.searchPanel.classList.add('hidden');
+    elements.toggleSearchBtn.setAttribute('aria-expanded', 'false');
+}
+
+function resetSearchState() {
+    state.searchQuery = '';
+    state.searchMatches = [];
+    state.searchIndex = -1;
+    state.searchToken += 1;
+    elements.searchInput.value = '';
+    updateSearchUI();
+}
+
+function scheduleSearch(query) {
+    state.searchQuery = query;
+    window.clearTimeout(scheduleSearch._timer);
+    scheduleSearch._timer = window.setTimeout(() => {
+        runSearch(query);
+    }, 250);
+}
+
+function normalizeSearchText(text) {
+    return (text || '').replace(/\s+/g, ' ').trim();
+}
+
+async function getPageText(pageNum) {
+    if (state.pageTextCache.has(pageNum)) {
+        return state.pageTextCache.get(pageNum);
+    }
+    const page = await state.pdfDoc.getPage(pageNum);
+    const textContent = await page.getTextContent();
+    let lastY = null;
+    let text = '';
+    for (const item of textContent.items) {
+        if (lastY !== null && Math.abs(lastY - item.transform[5]) > 5) {
+            text += '\n';
+        } else if (text && !text.endsWith('\n')) {
+            text += ' ';
+        }
+        text += item.str;
+        lastY = item.transform[5];
+    }
+    const normalized = normalizeSearchText(text);
+    state.pageTextCache.set(pageNum, normalized);
+    return normalized;
+}
+
+async function runSearch(query) {
+    const trimmed = (query || '').trim();
+    state.searchQuery = query;
+    state.searchMatches = [];
+    state.searchIndex = -1;
+
+    if (!trimmed) {
+        updateSearchUI();
+        renderCurrentView();
+        return;
+    }
+    if (!state.pdfDoc) {
+        elements.searchStatus.textContent = 'Kein PDF geladen';
+        updateSearchUI();
+        return;
+    }
+
+    const token = ++state.searchToken;
+    const needle = trimmed.toLocaleLowerCase();
+    elements.searchStatus.textContent = 'Suche...';
+    elements.searchPrevBtn.disabled = true;
+    elements.searchNextBtn.disabled = true;
+
+    const matches = [];
+    for (let pageNum = 1; pageNum <= state.pdfDoc.numPages; pageNum++) {
+        const text = await getPageText(pageNum);
+        if (token !== state.searchToken) return; // abgebrochen
+        const haystack = text.toLocaleLowerCase();
+        let fromIndex = 0;
+        let matchIndex = 0;
+        while (true) {
+            const found = haystack.indexOf(needle, fromIndex);
+            if (found === -1) break;
+            matches.push({ page: pageNum, matchIndex, index: found });
+            matchIndex += 1;
+            fromIndex = found + Math.max(needle.length, 1);
+        }
+    }
+
+    if (token !== state.searchToken) return;
+    state.searchMatches = matches;
+
+    if (matches.length === 0) {
+        updateSearchUI();
+        renderCurrentView();
+        return;
+    }
+
+    // Zur ersten Fundstelle ab aktueller Seite springen, sonst zur ersten insgesamt
+    let target = matches.findIndex(m => m.page >= state.currentPage);
+    if (target === -1) target = 0;
+    state.searchIndex = target;
+    await goToSearchMatch(state.searchIndex);
+}
+
+async function goToSearchMatch(index) {
+    if (!state.searchMatches.length) {
+        updateSearchUI();
+        return;
+    }
+    const total = state.searchMatches.length;
+    state.searchIndex = ((index % total) + total) % total;
+    const match = state.searchMatches[state.searchIndex];
+    if (match.page !== state.currentPage) {
+        await changePage(match.page);
+    } else {
+        await renderCurrentView();
+    }
+    updateSearchUI();
+}
+
+function navigateSearch(direction) {
+    if (!state.searchMatches.length) return;
+    goToSearchMatch(state.searchIndex + direction);
+}
+
+function updateSearchUI() {
+    const query = (state.searchQuery || '').trim();
+    const count = state.searchMatches.length;
+    if (!query) {
+        elements.searchStatus.textContent = 'Keine Suche';
+    } else if (!state.pdfDoc) {
+        elements.searchStatus.textContent = 'Kein PDF geladen';
+    } else if (count === 0) {
+        elements.searchStatus.textContent = '0 Treffer';
+    } else {
+        const m = state.searchMatches[state.searchIndex];
+        elements.searchStatus.textContent = (state.searchIndex + 1) + ' / ' + count + ' Treffer (Seite ' + m.page + ')';
+    }
+    const hasMatches = count > 0;
+    elements.searchPrevBtn.disabled = !hasMatches;
+    elements.searchNextBtn.disabled = !hasMatches;
+}
+
+function escapeHtml(text) {
+    return String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function buildHighlightedText(text, query, activeMatchIndex) {
+    const safeText = text || '';
+    const trimmed = (query || '').trim();
+    if (!trimmed) return escapeHtml(safeText);
+
+    const lowerText = safeText.toLocaleLowerCase();
+    const lowerQuery = trimmed.toLocaleLowerCase();
+    let result = '';
+    let cursor = 0;
+    let matchIndex = 0;
+    while (true) {
+        const found = lowerText.indexOf(lowerQuery, cursor);
+        if (found === -1) {
+            result += escapeHtml(safeText.slice(cursor));
+            break;
+        }
+        result += escapeHtml(safeText.slice(cursor, found));
+        const original = safeText.slice(found, found + trimmed.length);
+        const cls = matchIndex === activeMatchIndex ? 'search-hit active' : 'search-hit';
+        result += '<mark class="' + cls + '">' + escapeHtml(original) + '</mark>';
+        cursor = found + trimmed.length;
+        matchIndex += 1;
+        if (trimmed.length === 0) break;
+    }
+    return result || escapeHtml(safeText);
+}
+
 // PDF-Seite rendern (entweder als Canvas oder als extrahierter Text)
 async function renderPdfPage(pageNum) {
     const page = await state.pdfDoc.getPage(pageNum);
 
-    if (state.pdfMode === 'canvas') {
-        elements.pdfTextOutput.classList.add('hidden');
-        elements.pdfCanvas.classList.remove('hidden');
+    const query = (state.searchQuery || '').trim();
+    const activeMatch = (query && state.searchMatches[state.searchIndex] && state.searchMatches[state.searchIndex].page === pageNum)
+        ? state.searchMatches[state.searchIndex].matchIndex
+        : -1;
 
-        const viewport = page.getViewport({ scale: 1.5 });
-        const canvas = elements.pdfCanvas;
-        const context = canvas.getContext('2d');
-
-        canvas.height = viewport.height;
-        canvas.width = viewport.width;
-
-        await page.render({
-            canvasContext: context,
-            viewport: viewport
-        }).promise;
-    } else {
+    // Im Textmodus oder bei aktiver Suche Textansicht mit Hervorhebung zeigen
+    if (state.pdfMode === 'text' || query) {
         elements.pdfCanvas.classList.add('hidden');
         elements.pdfTextOutput.classList.remove('hidden');
 
         const textContent = await page.getTextContent();
-        // Text-Items sinnvoll mit Zeilenumbrüchen zusammenfügen
         let lastY = null;
         let text = '';
         for (const item of textContent.items) {
             if (lastY !== null && Math.abs(lastY - item.transform[5]) > 5) {
                 text += '\n';
+            } else if (text && !text.endsWith('\n')) {
+                text += ' ';
             }
-            text += item.str + ' ';
+            text += item.str;
             lastY = item.transform[5];
         }
-        elements.pdfTextOutput.textContent = text.trim() || '[Kein auslesbarer Text auf dieser Seite]';
+        const normalized = normalizeSearchText(text);
+        state.pageTextCache.set(pageNum, normalized);
+        const displayText = text.trim() || '[Kein auslesbarer Text auf dieser Seite]';
+        if (query) {
+            elements.pdfTextOutput.innerHTML = buildHighlightedText(displayText, query, activeMatch);
+            if (activeMatch >= 0) {
+                requestAnimationFrame(() => {
+                    const active = elements.pdfTextOutput.querySelector('.search-hit.active');
+                    if (active) active.scrollIntoView({ block: 'center' });
+                });
+            }
+        } else {
+            elements.pdfTextOutput.textContent = displayText;
+        }
+        return;
     }
-}
 
+    elements.pdfTextOutput.classList.add('hidden');
+    elements.pdfCanvas.classList.remove('hidden');
+
+    const viewport = page.getViewport({ scale: 1.5 });
+    const canvas = elements.pdfCanvas;
+    const context = canvas.getContext('2d');
+
+    canvas.height = viewport.height;
+    canvas.width = viewport.width;
+
+    await page.render({
+        canvasContext: context,
+        viewport: viewport
+    }).promise;
+}
 // Bild an derselben Position in der nach Namen sortierten Liste anzeigen
 function renderImageForPage(pageNum) {
     // Vorherige Object-URL freigeben, um Speicherlecks zu vermeiden

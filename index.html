@@ -30,6 +30,16 @@
             </span>
             <button id="nextBtn" class="btn nav-btn" disabled>Vor ▶</button>
         </div>
+
+        <div class="search-area">
+            <button id="toggleSearchBtn" class="btn search-toggle-btn" type="button" aria-expanded="false" aria-controls="searchPanel">Suche</button>
+            <div id="searchPanel" class="search-panel hidden">
+                <input type="text" id="searchInput" class="search-input" placeholder="Text im PDF suchen..." aria-label="Suchtext">
+                <button id="searchPrevBtn" class="btn nav-btn" type="button" disabled>◀</button>
+                <button id="searchNextBtn" class="btn nav-btn" type="button" disabled>▶</button>
+                <span id="searchStatus" class="search-status">Keine Suche</span>
+            </div>
+        </div>
     </header>
 
     <main class="viewer-container">

@@ -75,6 +75,52 @@ body {
     margin-left: 0.5rem;
 }
 
+/* Suche */
+.search-area {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: auto;
+}
+.search-toggle-btn {
+    white-space: nowrap;
+}
+.search-panel {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: rgba(255,255,255,0.08);
+    padding: 0.35rem 0.5rem;
+    border-radius: 4px;
+}
+.search-panel.hidden {
+    display: none !important;
+}
+.search-input {
+    width: 220px;
+    padding: 0.45rem 0.6rem;
+    border-radius: 4px;
+    border: none;
+    font-size: 0.9rem;
+}
+.search-status {
+    font-size: 0.85rem;
+    color: #ecf0f1;
+    min-width: 130px;
+    white-space: nowrap;
+}
+.search-hit {
+    background: #ffe58a;
+    color: #222;
+    padding: 0 1px;
+    border-radius: 2px;
+}
+.search-hit.active {
+    background: #ff9800;
+    color: #111;
+    outline: 2px solid #d35400;
+}
+
 .page-indicator {
     font-size: 0.95rem;
     display: flex;
