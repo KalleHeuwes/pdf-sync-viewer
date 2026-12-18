@@ -3,14 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PDF & Bild Viewer</title>
+    <title>Emsdetten 05 - Festschrift zum 50. Geburtstag</title>
     <link rel="stylesheet" href="style.css">
     <!-- PDF.js Bibliothek über CDN -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 </head>
 <body>
     <header class="toolbar">
-        <div class="file-inputs">
+        <div id="file-inputs" class="file-inputs">
             <label class="btn">
                 📄 PDF wählen
                 <input type="file" id="pdfInput" accept="application/pdf" hidden>
@@ -43,31 +43,45 @@
     </header>
 
     <main class="viewer-container">
-        <!-- Linke Seite: PDF -->
+        <!-- Bild -->
+        <section class="panel image-panel">
+            <div class="panel-header">
+                <h2>Bild Ansicht</h2>
+                <div class="panel-actions">
+                    <div class="zoom-controls" aria-label="Bild-Vergrößerung">
+                        <button id="imageZoomOutBtn" class="zoom-btn" type="button" aria-label="Bild verkleinern">−</button>
+                        <button id="imageZoomResetBtn" class="zoom-btn zoom-reset" type="button" aria-label="Bild-Zoom zurücksetzen">100%</button>
+                        <button id="imageZoomInBtn" class="zoom-btn" type="button" aria-label="Bild vergrößern">+</button>
+                    </div>
+                    <span id="currentImageName" class="badge">-</span>
+                </div>
+            </div>
+            <div class="panel-content" id="imageContentArea">
+                <img id="imageDisplay" class="hidden" alt="Zugehöriges Bild">
+                <div id="imagePlaceholder" class="placeholder">Kein passendes Bild gefunden.</div>
+            </div>
+        </section>
+
+        <!-- PDF -->
         <section class="panel pdf-panel">
             <div class="panel-header">
                 <h2>PDF Ansicht</h2>
-                <div class="mode-switch">
-                    <label><input type="radio" name="pdfMode" value="canvas" checked> Seitenansicht</label>
-                    <label><input type="radio" name="pdfMode" value="text"> Extrahierter Text</label>
+                <div class="panel-actions">
+                    <div class="zoom-controls" aria-label="PDF-Vergrößerung">
+                        <button id="pdfZoomOutBtn" class="zoom-btn" type="button" aria-label="PDF verkleinern">−</button>
+                        <button id="pdfZoomResetBtn" class="zoom-btn zoom-reset" type="button" aria-label="PDF-Zoom zurücksetzen">100%</button>
+                        <button id="pdfZoomInBtn" class="zoom-btn" type="button" aria-label="PDF vergrößern">+</button>
+                    </div>
+                    <div class="mode-switch">
+                        <label><input type="radio" name="pdfMode" value="canvas" checked> Seitenansicht</label>
+                        <label><input type="radio" name="pdfMode" value="text"> Extrahierter Text</label>
+                    </div>
                 </div>
             </div>
             <div class="panel-content" id="pdfContentArea">
                 <canvas id="pdfCanvas"></canvas>
                 <pre id="pdfTextOutput" class="hidden"></pre>
                 <div id="pdfPlaceholder" class="placeholder">Keine PDF-Datei geladen.</div>
-            </div>
-        </section>
-
-        <!-- Rechte Seite: Bild -->
-        <section class="panel image-panel">
-            <div class="panel-header">
-                <h2>Bild Ansicht</h2>
-                <span id="currentImageName" class="badge">-</span>
-            </div>
-            <div class="panel-content" id="imageContentArea">
-                <img id="imageDisplay" class="hidden" alt="Zugehöriges Bild">
-                <div id="imagePlaceholder" class="placeholder">Kein passendes Bild gefunden.</div>
             </div>
         </section>
     </main>

@@ -2,7 +2,7 @@
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
 // Zentrale Expertenmodus-Konfiguration
-const EXPERT_MODE = true;
+const EXPERT_MODE = false;
 const EXPERT_PDF_FILE = './Jubiläum_50.pdf';
 const EXPERT_PAGES_DIRECTORY = './seitenJ50';
 
@@ -18,11 +18,14 @@ const state = {
     searchMatches: [], // { page: number, matchIndex: number }
     searchIndex: -1,
     pageTextCache: new Map(),
-    searchToken: 0
+    searchToken: 0,
+    pdfZoom: 1,
+    imageZoom: 1
 };
 
 // DOM-Elemente
 const elements = {
+    fileInputs: document.getElementById('file-inputs'),
     pdfInput: document.getElementById('pdfInput'),
     imageInput: document.getElementById('imageInput'),
     statusText: document.getElementById('statusText'),
@@ -32,6 +35,7 @@ const elements = {
     pageCount: document.getElementById('pageCount'),
     pdfCanvas: document.getElementById('pdfCanvas'),
     pdfTextOutput: document.getElementById('pdfTextOutput'),
+    pdfContentArea: document.getElementById('pdfContentArea'),
     pdfPlaceholder: document.getElementById('pdfPlaceholder'),
     imageDisplay: document.getElementById('imageDisplay'),
     imagePlaceholder: document.getElementById('imagePlaceholder'),
@@ -42,11 +46,20 @@ const elements = {
     searchInput: document.getElementById('searchInput'),
     searchPrevBtn: document.getElementById('searchPrevBtn'),
     searchNextBtn: document.getElementById('searchNextBtn'),
-    searchStatus: document.getElementById('searchStatus')
+    searchStatus: document.getElementById('searchStatus'),
+    pdfZoomOutBtn: document.getElementById('pdfZoomOutBtn'),
+    pdfZoomResetBtn: document.getElementById('pdfZoomResetBtn'),
+    pdfZoomInBtn: document.getElementById('pdfZoomInBtn'),
+    imageZoomOutBtn: document.getElementById('imageZoomOutBtn'),
+    imageZoomResetBtn: document.getElementById('imageZoomResetBtn'),
+    imageZoomInBtn: document.getElementById('imageZoomInBtn'),
+    imageContentArea: document.getElementById('imageContentArea')
 };
 
 // Event-Listener initialisieren
 function init() {
+    applyPdfCanvasZoom();
+
     elements.pdfInput.addEventListener('change', handlePdfUpload);
     elements.imageInput.addEventListener('change', handleImageUpload);
     
@@ -90,6 +103,19 @@ function init() {
     elements.searchPrevBtn.addEventListener('click', () => navigateSearch(-1));
     elements.searchNextBtn.addEventListener('click', () => navigateSearch(1));
 
+    elements.pdfZoomOutBtn.addEventListener('click', () => changePdfZoom(-0.25));
+    elements.pdfZoomInBtn.addEventListener('click', () => changePdfZoom(0.25));
+    elements.pdfZoomResetBtn.addEventListener('click', () => setPdfZoom(1));
+
+    elements.imageZoomOutBtn.addEventListener('click', () => changeImageZoom(-0.25));
+    elements.imageZoomInBtn.addEventListener('click', () => changeImageZoom(0.25));
+    elements.imageZoomResetBtn.addEventListener('click', () => setImageZoom(1));
+
+    elements.imageDisplay.addEventListener('load', applyImageZoom);
+    window.addEventListener('resize', () => {
+        applyImageZoom();
+    });
+
     // Tastaturnavigation (Pfeiltasten links/rechts)
     document.addEventListener('keydown', (e) => {
         const tag = document.activeElement && document.activeElement.tagName;
@@ -99,9 +125,10 @@ function init() {
     });
 
     if (EXPERT_MODE) {
-        document.querySelector('.file-inputs').classList.add('expert-mode');
+        elements.fileInputs.classList.add('expert-mode');
         elements.pdfInput.parentElement.hidden = true;
         elements.imageInput.parentElement.hidden = true;
+        elements.fileInputs.hidden = true;
         loadExpertFiles();
     }
 }
@@ -246,6 +273,58 @@ function updateNavButtons() {
     const max = state.totalPages || state.images.length;
     elements.prevBtn.disabled = state.currentPage <= 1;
     elements.nextBtn.disabled = state.currentPage >= max || max === 0;
+}
+
+function setPdfZoom(zoom) {
+    state.pdfZoom = Math.min(3, Math.max(0.5, zoom));
+    elements.pdfZoomResetBtn.textContent = `${Math.round(state.pdfZoom * 100)}%`;
+    elements.pdfTextOutput.style.fontSize = `${state.pdfZoom}rem`;
+    applyPdfCanvasZoom();
+
+    if (state.pdfDoc) {
+        renderPdfPage(state.currentPage);
+    }
+}
+
+function applyPdfCanvasZoom() {
+    elements.pdfCanvas.style.width = `${state.pdfZoom * 100}%`;
+    elements.pdfCanvas.style.height = 'auto';
+    elements.pdfCanvas.style.maxWidth = 'none';
+    elements.pdfContentArea.style.justifyContent = state.pdfZoom > 1 ? 'flex-start' : 'center';
+}
+
+function changePdfZoom(delta) {
+    setPdfZoom(state.pdfZoom + delta);
+}
+
+function setImageZoom(zoom) {
+    state.imageZoom = Math.min(4, Math.max(0.5, zoom));
+    elements.imageZoomResetBtn.textContent = `${Math.round(state.imageZoom * 100)}%`;
+    applyImageZoom();
+}
+
+function changeImageZoom(delta) {
+    setImageZoom(state.imageZoom + delta);
+}
+
+function applyImageZoom() {
+    if (elements.imageDisplay.classList.contains('hidden') ||
+        !elements.imageDisplay.naturalWidth ||
+        !elements.imageDisplay.naturalHeight) {
+        return;
+    }
+
+    const padding = window.innerWidth <= 768 ? 16 : 32;
+    const availableWidth = Math.max(1, elements.imageContentArea.clientWidth - padding);
+    const availableHeight = Math.max(1, elements.imageContentArea.clientHeight - padding);
+    const fitScale = Math.min(
+        availableWidth / elements.imageDisplay.naturalWidth,
+        availableHeight / elements.imageDisplay.naturalHeight
+    );
+    const displayScale = fitScale * state.imageZoom;
+
+    elements.imageDisplay.style.width = `${Math.round(elements.imageDisplay.naturalWidth * displayScale)}px`;
+    elements.imageDisplay.style.height = `${Math.round(elements.imageDisplay.naturalHeight * displayScale)}px`;
 }
 
 // Aktuelle Seite (PDF + Bild) rendern
@@ -497,6 +576,7 @@ async function renderPdfPage(pageNum) {
 
     canvas.height = viewport.height;
     canvas.width = viewport.width;
+    applyPdfCanvasZoom();
 
     await page.render({
         canvasContext: context,
