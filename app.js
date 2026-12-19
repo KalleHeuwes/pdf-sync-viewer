@@ -38,6 +38,9 @@ const elements = {
     modeRadios: document.querySelectorAll('input[name="pdfMode"]'),
     toggleSearchBtn: document.getElementById('toggleSearchBtn'),
     searchPanel: document.getElementById('searchPanel'),
+    helpBtn: document.getElementById('helpBtn'),
+    helpDialog: document.getElementById('helpDialog'),
+    helpCloseBtn: document.getElementById('helpCloseBtn'),
     searchInput: document.getElementById('searchInput'),
     searchPrevBtn: document.getElementById('searchPrevBtn'),
     searchNextBtn: document.getElementById('searchNextBtn'),
@@ -105,6 +108,20 @@ function init() {
     elements.searchPrevBtn.addEventListener('click', () => navigateSearch(-1));
     elements.searchNextBtn.addEventListener('click', () => navigateSearch(1));
 
+    elements.helpBtn.addEventListener('click', () => elements.helpDialog.showModal());
+    elements.helpCloseBtn.addEventListener('click', () => elements.helpDialog.close());
+    elements.helpDialog.addEventListener('click', (event) => {
+        if (event.target === elements.helpDialog) {
+            elements.helpDialog.close();
+        }
+    });
+    elements.helpDialog.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            elements.helpDialog.close();
+        }
+    });
+
     elements.pdfZoomOutBtn.addEventListener('click', () => changePdfZoom(-0.25));
     elements.pdfZoomInBtn.addEventListener('click', () => changePdfZoom(0.25));
     elements.pdfZoomResetBtn.addEventListener('click', () => setPdfZoom(1));
@@ -121,7 +138,8 @@ function init() {
     // Tastaturnavigation (Pfeiltasten links/rechts)
     document.addEventListener('keydown', (e) => {
         const tag = document.activeElement && document.activeElement.tagName;
-        if (document.activeElement === elements.pageInput || document.activeElement === elements.searchInput || tag === 'INPUT' || tag === 'TEXTAREA') return;
+        if (document.activeElement === elements.pageInput || document.activeElement === elements.searchInput ||
+            tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
         if (e.key === 'ArrowLeft') changePage(state.currentPage - 1);
         if (e.key === 'ArrowRight') changePage(state.currentPage + 1);
     });

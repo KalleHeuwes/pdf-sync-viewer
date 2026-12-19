@@ -39,6 +39,7 @@
                 <button id="searchNextBtn" class="btn nav-btn" type="button" disabled>▶</button>
                 <span id="searchStatus" class="search-status">Keine Suche</span>
             </div>
+            <button id="helpBtn" class="btn help-btn" type="button" aria-haspopup="dialog" aria-controls="helpDialog">Hilfe</button>
         </div>
     </header>
 
@@ -85,6 +86,35 @@
             </div>
         </section>
     </main>
+
+    <dialog id="helpDialog" class="help-dialog" aria-labelledby="helpTitle">
+        <div class="help-dialog-header">
+            <h2 id="helpTitle">Hilfe zum Dokumenten-Viewer</h2>
+            <button id="helpCloseBtn" class="help-close-btn" type="button" aria-label="Hilfe schließen">×</button>
+        </div>
+        <div class="help-content">
+            <section>
+                <h3>Dokumente laden</h3>
+                <p>Wähle zuerst ein PDF und den zugehörigen Bild-Ordner oder einzelne Bilddateien aus. Die Bilder werden nach Dateinamen sortiert; das Bild an der aktuellen Position wird zusammen mit der PDF-Seite angezeigt. PDF und Bilder können in beliebiger Reihenfolge geladen werden. Der Status oben zeigt an, welche Dateien geladen sind.</p>
+            </section>
+            <section>
+                <h3>Seiten wechseln</h3>
+                <p>Mit <strong>Zurück</strong> und <strong>Vor</strong> oder durch Eingabe einer Seitenzahl wechselst du die Seite. Die Pfeiltasten <kbd>←</kbd> und <kbd>→</kbd> blättern ebenfalls, sofern kein Eingabe- oder Auswahlfeld aktiv ist.</p>
+            </section>
+            <section>
+                <h3>PDF ansehen und suchen</h3>
+                <p><strong>Seitenansicht</strong> zeigt die PDF-Seite als Bild; <strong>Extrahierter Text</strong> zeigt den erkannten PDF-Text. Über <strong>Suche</strong> kannst du im auslesbaren PDF-Text suchen. Bei aktiver Suche wird die Textansicht mit hervorgehobenen Treffern angezeigt. Reine Scans ohne Textebene sind nicht durchsuchbar. Mit den Pfeilen im Suchfeld springst du zum vorherigen oder nächsten Treffer; <kbd>Enter</kbd> springt weiter, <kbd>Umschalt</kbd>+<kbd>Enter</kbd> zurück. <kbd>Escape</kbd> schließt das Suchfeld.</p>
+            </section>
+            <section>
+                <h3>Ansicht vergrößern</h3>
+                <p>Die <strong>+</strong>- und <strong>−</strong>-Tasten im jeweiligen Bereich vergrößern oder verkleinern PDF und Bild in 25-%-Schritten. PDFs lassen sich von 50 bis 300 %, Bilder von 50 bis 400 % zoomen. Die Prozentanzeige setzt den Zoom auf 100 % zurück. Bei Vergrößerung kannst du im Ansichtsbereich scrollen; der Bildname steht oben im Bildbereich.</p>
+            </section>
+            <section>
+                <h3>Auf kleinen Bildschirmen</h3>
+                <p>Dieses Fenster schließt du über die Schaltfläche ×, durch einen Klick außerhalb oder mit <kbd>Escape</kbd>. Auf schmalen Geräten stehen Bild- und PDF-Ansicht untereinander. Scrolle nach unten, um zwischen den Bereichen zu wechseln; die Bilder passen sich zunächst an die verfügbare Fläche an.</p>
+            </section>
+        </div>
+    </dialog>
 
     <script src="app.js"></script>
 </body>
