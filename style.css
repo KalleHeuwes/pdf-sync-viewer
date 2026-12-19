@@ -14,8 +14,7 @@
     padding: 0;
 }
 
-[hidden],
-.file-inputs.expert-mode {
+[hidden] {
     display: none !important;
 }
 
@@ -47,6 +46,21 @@ body {
     display: flex;
     align-items: center;
     gap: 0.75rem;
+}
+
+.document-selection {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.document-select {
+    max-width: 100%;
+    padding: 0.5rem 0.65rem;
+    border: 0;
+    border-radius: 4px;
+    font: inherit;
 }
 
 .btn {
@@ -292,6 +306,7 @@ body {
     }
 
     .file-inputs,
+    .document-selection,
     .navigation,
     .search-area {
         width: 100%;

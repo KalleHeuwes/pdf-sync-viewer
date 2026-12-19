@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Historische Dokumente - Emsdetten 05</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- PDF.js Bibliothek über CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head>
+<body>
+    <header class="toolbar">
+        <div class="document-selection">
+            <label for="documentSelect">Dokument</label>
+            <select id="documentSelect" class="document-select">
+                <option value="">Dokument auswählen...</option>
+                <option value="J50">Jubiläum 50 Jahre</option>
+                <option value="P01">Protokollbuch 01</option>
+                <option value="SH_1965_01">Stadionheft 1965 Ausgabe 1</option>
+                <option value="SH_1978_16">Stadionheft 1978 Ausgabe 16</option>
+                <option value="SH_1979_06">Stadionheft 1979 Ausgabe 6</option>
+            </select>
+            <span id="statusText" class="status">Bitte ein Dokument auswählen.</span>
+        </div>
+
+        <div class="navigation">
+            <button id="prevBtn" class="btn nav-btn" disabled>◀ Zurück</button>
+            <span class="page-indicator">
+                Seite <input type="number" id="pageInput" value="1" min="1" disabled>
+                von <span id="pageCount">0</span>
+            </span>
+            <button id="nextBtn" class="btn nav-btn" disabled>Vor ▶</button>
+        </div>
+
+        <div class="search-area">
+            <button id="toggleSearchBtn" class="btn search-toggle-btn" type="button" aria-expanded="false" aria-controls="searchPanel">Suche</button>
+            <div id="searchPanel" class="search-panel hidden">
+                <input type="text" id="searchInput" class="search-input" placeholder="Text im PDF suchen..." aria-label="Suchtext">
+                <button id="searchPrevBtn" class="btn nav-btn" type="button" disabled>◀</button>
+                <button id="searchNextBtn" class="btn nav-btn" type="button" disabled>▶</button>
+                <span id="searchStatus" class="search-status">Keine Suche</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="viewer-container">
+        <!-- Bild -->
+        <section class="panel image-panel">
+            <div class="panel-header">
+                <h2>Bild Ansicht</h2>
+                <div class="panel-actions">
+                    <div class="zoom-controls" aria-label="Bild-Vergrößerung">
+                        <button id="imageZoomOutBtn" class="zoom-btn" type="button" aria-label="Bild verkleinern">−</button>
+                        <button id="imageZoomResetBtn" class="zoom-btn zoom-reset" type="button" aria-label="Bild-Zoom zurücksetzen">100%</button>
+                        <button id="imageZoomInBtn" class="zoom-btn" type="button" aria-label="Bild vergrößern">+</button>
+                    </div>
+                    <span id="currentImageName" class="badge">-</span>
+                </div>
+            </div>
+            <div class="panel-content" id="imageContentArea">
+                <img id="imageDisplay" class="hidden" alt="Zugehöriges Bild">
+                <div id="imagePlaceholder" class="placeholder">Kein passendes Bild gefunden.</div>
+            </div>
+        </section>
+
+        <!-- PDF -->
+        <section class="panel pdf-panel">
+            <div class="panel-header">
+                <h2>PDF Ansicht</h2>
+                <div class="panel-actions">
+                    <div class="zoom-controls" aria-label="PDF-Vergrößerung">
+                        <button id="pdfZoomOutBtn" class="zoom-btn" type="button" aria-label="PDF verkleinern">−</button>
+                        <button id="pdfZoomResetBtn" class="zoom-btn zoom-reset" type="button" aria-label="PDF-Zoom zurücksetzen">100%</button>
+                        <button id="pdfZoomInBtn" class="zoom-btn" type="button" aria-label="PDF vergrößern">+</button>
+                    </div>
+                    <div class="mode-switch">
+                        <label><input type="radio" name="pdfMode" value="canvas" checked> Seitenansicht</label>
+                        <label><input type="radio" name="pdfMode" value="text"> Extrahierter Text</label>
+                    </div>
+                </div>
+            </div>
+            <div class="panel-content" id="pdfContentArea">
+                <canvas id="pdfCanvas"></canvas>
+                <pre id="pdfTextOutput" class="hidden"></pre>
+                <div id="pdfPlaceholder" class="placeholder">Keine PDF-Datei geladen.</div>
+            </div>
+        </section>
+    </main>
+
+    <script src="app.js"></script>
+</body>
+</html>
